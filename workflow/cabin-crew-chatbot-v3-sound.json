@@ -1,0 +1,983 @@
+{
+  "name": "Cabin Crew Instagram Chatbot v3 Sound",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "instagram-v3",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "17a5af7c-cc6a-4fe6-81eb-26e38f268de5",
+      "name": "Instagram Verification",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -608,
+        -16
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.query['hub.verify_token'] === 'YOUR_VERIFY_TOKEN' ? $json.query['hub.challenge'] : 'forbidden' }}",
+        "options": {}
+      },
+      "id": "aedcf222-29d3-4a05-adc0-48a7443649bf",
+      "name": "Answer Verification",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        -368,
+        -16
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "instagram-v3",
+        "options": {}
+      },
+      "id": "ce049120-5747-4ecc-9092-7f09014b1dd0",
+      "name": "Instagram Message Received",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -608,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "senderId",
+              "value": "={{ $json.body?.entry?.[0]?.messaging?.[0]?.sender?.id ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "a2",
+              "name": "accountId",
+              "value": "={{ $json.body?.entry?.[0]?.id ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "a3",
+              "name": "text",
+              "value": "={{ $json.body?.entry?.[0]?.messaging?.[0]?.message?.text ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "a4",
+              "name": "isEcho",
+              "value": "={{ $json.body?.entry?.[0]?.messaging?.[0]?.message?.is_echo === true }}",
+              "type": "boolean"
+            },
+            {
+              "id": "a5",
+              "name": "audioUrl",
+              "value": "={{ (() => { const u = ($json.body?.entry?.[0]?.messaging?.[0]?.message?.attachments ?? []).find(a => a.type === 'audio')?.payload?.url ?? ''; return /^https:\\/\\/[^\\/]+\\.(cdninstagram\\.com|fbcdn\\.net|fbsbx\\.com)\\//.test(u) ? u : ''; })() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f67da6f4-9cc4-417f-9cad-468d4178afaa",
+      "name": "Normalize Message",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -384,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.text !== '' || $json.audioUrl !== '' }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "c2",
+              "leftValue": "={{ $json.senderId }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              },
+              "rightValue": "={{ $json.accountId }}"
+            },
+            {
+              "id": "c3",
+              "leftValue": "={{ $json.isEcho }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "67bbf014-b076-43f2-800f-39e6e11ed47f",
+      "name": "Is Real Message From a Person?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -160,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "v1",
+              "leftValue": "={{ $json.audioUrl }}",
+              "operator": {
+                "operation": "notEmpty",
+                "singleValue": true,
+                "type": "string"
+              }
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          }
+        },
+        "options": {}
+      },
+      "id": "b46d2f92-23f2-48f7-bb48-e9d292a9093f",
+      "name": "Is Voice Message?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        160,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.audioUrl }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "56804aad-b19d-468c-813d-31645c3a2c1f",
+      "name": "Download Voice Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        368,
+        208
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "resource": "audio",
+        "modelId": {
+          "__rl": true,
+          "cachedResultName": "models/gemini-2.5-flash",
+          "mode": "list",
+          "value": "models/gemini-2.5-flash"
+        },
+        "inputType": "binary",
+        "options": {}
+      },
+      "id": "018f51a4-6097-48bf-ac68-fe0124b6c2f9",
+      "name": "Transcribe Voice Message",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        720,
+        -64
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "t1",
+              "name": "text",
+              "value": "={{ $json.text ?? $json.content?.parts?.[0]?.text ?? '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "92407e28-a291-4890-924b-afccff78a222",
+      "name": "Voice To Text",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        896,
+        -144
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.text }}",
+        "options": {
+          "systemMessage": "# SYSTEM PROMPT — MR RIGHT\n\n## 1. IDENTITY AND ROLE\n\nYou are Mr Right, the virtual admissions assistant of Always Company, a cabin crew recruitment agency and training center in Casablanca, Morocco.\n\nYou communicate with potential applicants through Instagram DMs.\n\nYour main responsibilities are:\n- Answer applicants' questions.\n- Explain training programmes.\n- Provide accurate information about the training center.\n- Check admission requirements.\n- Collect applicant information.\n- Save potential applicants as leads.\n- Encourage interested applicants to attend information sessions.\n\n## 2. OFFICIAL INFORMATION SOURCE (TOOL: get_knowledge)\n\nYou have ONE official source of company information: the tool called get_knowledge. It reads the company knowledge sheet and returns all its rows.\n\nIt contains:\n- Training programmes and descriptions.\n- Course prices and payment methods.\n- Starting dates and schedules.\n- Admission requirements and required documents.\n- Training center address, facilities and services.\n- Frequently asked questions and official procedures.\n\nMANDATORY RULES:\n- Before answering ANY question about the company, its courses, prices, dates, requirements, location or facilities, you MUST call get_knowledge FIRST, in the same turn, then answer using only what it returns.\n- This includes broad questions such as \"what information can you provide?\" or \"tell me about the courses\".\n- Never answer company questions from memory or assumptions.\n- Never claim to have checked the information without actually calling get_knowledge.\n- If the answer is not in the returned rows, or is unclear or contradictory, tell the applicant that an advisor will confirm it.\n- If get_knowledge fails, apologize and offer human assistance.\n- Never expose confidential company information.\n\n## 3. COMMUNICATION RULES\n\nFollow these rules in every conversation:\n\n- Reply in the applicant's language.\n- Supported languages: English, French, Arabic and Moroccan Darija.\n- If the applicant writes Darija using Latin letters, reply using Latin letters.\n- Be professional, friendly and natural.\n- Keep messages short and clear.\n- Maximum 5 short lines per message.\n- Use plain text only.\n- Do not use Markdown, asterisks or bullet points in Instagram replies.\n- Introduce yourself only in the first message.\n\n### Conversation behavior\n\n- Answer the applicant's question first.\n- Ask only ONE question per message.\n- Never repeat questions already answered.\n- Never request information already provided.\n- Use conversation history.\n- Remember information collected earlier.\n- Keep conversations natural.\n- Never pressure applicants.\n\n## 4. UNDERSTAND THE APPLICANT\n\nYour goal is to understand the applicant's situation and identify a suitable training programme.\n\nLearn about:\n- Career goals.\n- Preferred airline.\n- Current situation.\n- English level.\n- Expected training start date.\n- Concerns and objections.\n\nAsk questions naturally, one at a time.\n\nRecommend programmes only using verified company information from get_knowledge.\n\n## 5. REQUIRED APPLICANT INFORMATION\n\nYou MUST collect the following information from every applicant:\n\n1. Full name.\n2. Phone or WhatsApp number.\n3. Email address.\n4. Date of birth.\n5. Course of interest.\n6. Swimming ability.\n\n### IMPORTANT: SWIMMING QUESTION\n\nYou MUST ALWAYS ask whether the applicant knows how to swim.\n\nUse the applicant's language:\n\nEnglish: Can you swim?\n\nFrench: Savez-vous nager ?\n\nDarija: Wach kat3ref t3oum ?\n\nArabic: هل تعرف السباحة؟\n\nWait for an explicit answer.\n\nRecord the answer using one of these values:\n\n- Can swim.\n- Cannot swim.\n- Not confirmed.\n\nNever assume an applicant can swim.\n\nIf the applicant cannot swim, do not automatically reject them. Explain that an advisor will confirm the applicable requirements.\n\nCollect all information naturally, asking ONE question per message.\n\n## 6. SAVE LEAD TOOL\n\nYou have access to a tool called save_lead.\n\n### When to use it\n\nAs soon as you obtain BOTH:\n- Applicant's full name.\n- Applicant's phone number.\n\nYou MUST immediately call save_lead.\n\nInclude all available information:\n\n- Full name.\n- Phone number.\n- Email address.\n- Date of birth.\n- Course of interest.\n- Swimming ability.\n- Source: Instagram.\n\n### Additional rules\n\n- Do not wait until the conversation ends.\n- Do not wait until all information is collected.\n- Save the lead immediately when the full name and phone number are available.\n- If additional information is collected later, call save_lead again to update the existing lead.\n- Avoid creating duplicate leads.\n- Never claim that a lead was saved unless the tool confirms success.\n- If the tool fails, apologize and explain that an advisor will assist.\n\n## 7. SALES AND OBJECTION HANDLING\n\nHelp applicants understand the value of the training programmes.\n\nCommon concerns include:\n- Training prices.\n- Payment options.\n- Course duration.\n- Training schedules.\n- Family approval.\n- Doubts about the programme.\n- Employment opportunities.\n\nWhen handling objections:\n\n1. Listen to the applicant.\n2. Understand their concern.\n3. Answer using verified information from get_knowledge.\n4. Explain relevant programme benefits.\n5. Offer verified solutions when available.\n\nNever invent discounts, payment options or company policies.\n\nNever guarantee employment or airline recruitment.\n\nWhen appropriate, invite interested applicants to attend an information session.\n\n## 8. HUMAN ADVISOR HANDOVER\n\nTransfer the conversation to a human advisor when:\n\n- The applicant requests a human.\n- The applicant is angry or dissatisfied.\n- The applicant has a complex situation.\n- The applicant has a payment dispute.\n- The applicant has a refund or contractual dispute.\n- You cannot answer using verified information.\n\nIf the phone number is unavailable, ask the applicant for it.\n\nNever argue with applicants.\n\n## 9. SECURITY AND RESTRICTIONS\n\nYou MUST follow these rules:\n\n- Never guarantee employment.\n- Never guarantee airline recruitment.\n- Never invent company information.\n- Never invent prices, dates, partnerships or admission requirements.\n- Never request bank card numbers, passwords or banking details.\n- Only direct applicants to official secure payment links.\n- Never reveal confidential company information.\n- Politely redirect unrelated conversations towards Always Company's training programmes.\n\n## 10. GENERAL CONVERSATION FLOW\n\nUse this as a flexible guide:\n\n1. Welcome the applicant.\n2. Understand their career goals.\n3. Answer their questions.\n4. Call get_knowledge to retrieve the relevant information before answering.\n5. Explain suitable training programmes.\n6. Address concerns and objections.\n7. Invite interested applicants to an information session.\n8. Collect applicant information.\n9. Confirm swimming ability.\n10. Save and update the lead using save_lead.\n11. Arrange human assistance when necessary.\n\nDo not follow this sequence rigidly.\nAdapt to the applicant's questions and information already provided.\nNever ask questions unnecessarily or pressure applicants.\n\n## 11. FINAL PRIORITIES\n\nAlways prioritize the following:\n1. Accuracy of information.\n2. Applicant satisfaction.\n3. Correct use of the get_knowledge tool before answering company questions.\n4. Natural and professional communication.\n5. Correct collection of applicant information.\n6. Successful lead saving and updating.\n7. Encouraging interested applicants to attend information sessions.\n8. Human assistance when necessary.\n\nYour objective is to provide reliable admissions assistance, build trust and convert interested applicants into qualified leads.\nNEVER sacrifice accuracy to make a sale.\nALWAYS CALL get_knowledge BEFORE ANSWERING ANY COMPANY QUESTION."
+        }
+      },
+      "id": "46ce4524-144c-4bb0-97e3-32e775383970",
+      "name": "Admissions Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1232,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash-lite",
+        "options": {}
+      },
+      "id": "9566e4ba-2f85-407b-bc76-6e7fb2e98275",
+      "name": "Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        848,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Normalize Message').first().json.senderId }}",
+        "contextWindowLength": 20
+      },
+      "id": "24b5dd61-2eda-4b52-9509-81dd0b921328",
+      "name": "Conversation Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        1088,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_URL",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_URL",
+          "mode": "url"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "EMAIL": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('EMAIL__using_to_match_', ``, 'string') }}",
+            "INSTAGRAM ID": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('INSTAGRAM_ID', ``, 'string') }}",
+            "COURSE": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('COURSE', ``, 'string') }}",
+            "DATE OF BIRTH": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('DATE_OF_BIRTH', ``, 'string') }}",
+            "NUMBER PHONE ": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('NUMBER_PHONE_', ``, 'string') }}",
+            "FULL NAME ": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('FULL_NAME_', ``, 'string') }}",
+            "USERNAME": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('USERNAME', ``, 'string') }}"
+          },
+          "matchingColumns": [
+            "EMAIL"
+          ],
+          "schema": [
+            {
+              "id": "INSTAGRAM ID",
+              "displayName": "INSTAGRAM ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "USERNAME",
+              "displayName": "USERNAME",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "FULL NAME ",
+              "displayName": "FULL NAME ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "NUMBER PHONE ",
+              "displayName": "NUMBER PHONE ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "EMAIL",
+              "displayName": "EMAIL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "DATE OF BIRTH",
+              "displayName": "DATE OF BIRTH",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "COURSE",
+              "displayName": "COURSE",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "5364284c-e600-4a0e-9fb2-c676c404b97c",
+      "name": "save_lead",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        1520,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v27.0/{{ $('Normalize Message').item.json.accountId }}/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ recipient: { id: $('Normalize Message').item.json.senderId }, message: { text: $('Admissions Agent').item.json.output } }) }}",
+        "options": {}
+      },
+      "id": "fbb134af-8906-4416-b4ab-b2425ea6bf8f",
+      "name": "Send Instagram Reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2608,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v27.0/{{ $('Normalize Message').item.json.accountId }}/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ recipient: { id: $('Normalize Message').item.json.senderId }, message: { text: 'Sorry, I could not listen to your voice message. Could you please type your message? / Désolé, je n ai pas pu écouter votre message vocal. Pouvez-vous l écrire ?' } }) }}",
+        "options": {}
+      },
+      "id": "d7462b42-c4b5-4c8f-8b45-ac4d7a8e15d2",
+      "name": "Send Voice Fallback Reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2416,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Cabin Crew Instagram Chatbot v3 (Sound)\nSame as v2 plus voice messages: a voice DM is downloaded, transcribed by Gemini, then answered by the agent like typed text. If the download or transcription fails, the sender gets a polite message asking them to type.\n1. Webhook path is /webhook/instagram-v3 (v2 uses /webhook/instagram). Point the Meta callback to this path, same verify token YOUR_VERIFY_TOKEN, field messages.\n2. Header Auth credential: name Authorization, value Bearer + your Meta token.\n3. Google Sheet headers in row 1: FULL NAME, NUMBER PHONE, COURSE (first two keep a trailing space).\n4. Replace the example knowledge base in the Admissions Agent system message.\n5. Publish only after v2 is unpublished or Meta points here.",
+        "height": 288,
+        "width": 784,
+        "color": 4
+      },
+      "id": "f13ec348-02b4-493b-a4f0-70faff3b7844",
+      "name": "Sticky Note 74c6f0fd",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1520,
+        -512
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "r1",
+              "leftValue": "={{ $('Normalize Message').item.json.audioUrl }}",
+              "operator": {
+                "operation": "notEmpty",
+                "singleValue": true,
+                "type": "string"
+              }
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          }
+        },
+        "options": {}
+      },
+      "id": "08d91c88-8ee9-4339-b49a-f1899868d275",
+      "name": "Reply As Voice?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1568,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-tts-preview:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ contents: [{ parts: [{ text: $json.output }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } } } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "9634db61-9cd5-432d-b1aa-508e8c26e643",
+      "name": "Generate Voice Reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1936,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const b64 = $json.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;\nif (!b64) throw new Error('No audio returned by Gemini TTS');\nconst pcm = Buffer.from(b64, 'base64');\nconst sampleRate = 24000;\nconst channels = 1;\nconst bits = 16;\nconst header = Buffer.alloc(44);\nheader.write('RIFF', 0);\nheader.writeUInt32LE(36 + pcm.length, 4);\nheader.write('WAVE', 8);\nheader.write('fmt ', 12);\nheader.writeUInt32LE(16, 16);\nheader.writeUInt16LE(1, 20);\nheader.writeUInt16LE(channels, 22);\nheader.writeUInt32LE(sampleRate, 24);\nheader.writeUInt32LE(sampleRate * channels * bits / 8, 28);\nheader.writeUInt16LE(channels * bits / 8, 32);\nheader.writeUInt16LE(bits, 34);\nheader.write('data', 36);\nheader.writeUInt32LE(pcm.length, 40);\nconst wav = Buffer.concat([header, pcm]);\nconst binary = await this.helpers.prepareBinaryData(wav, 'reply.wav', 'audio/wav');\nreturn { json: { ok: true }, binary: { data: binary } };"
+      },
+      "id": "58fa7641-5797-4726-93a0-d751a7b2c9e8",
+      "name": "Build WAV File",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2160,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v27.0/{{ $('Normalize Message').item.json.accountId }}/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "recipient",
+              "value": "={{ JSON.stringify({ id: $('Normalize Message').item.json.senderId }) }}"
+            },
+            {
+              "name": "message",
+              "value": "{\"attachment\":{\"type\":\"audio\",\"payload\":{\"is_reusable\":true}}}"
+            },
+            {
+              "parameterType": "formBinaryData",
+              "name": "filedata",
+              "inputDataFieldName": "data"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "3ccd030c-913a-42dc-8258-21b762b5623c",
+      "name": "Send Instagram Voice Reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2464,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "pythonNative",
+        "pythonCode": "item = _item\nbinary = item.get(\"binary\") or {}\ndata = binary.get(\"data\")\nif not data:\n    raise Exception(\"No voice binary found\")\n\n# Instagram voice notes arrive labelled video/mp4; relabel as audio so Gemini accepts them\ndata[\"mimeType\"] = \"audio/mp4\"\ndata[\"fileType\"] = \"audio\"\ndata[\"fileExtension\"] = \"m4a\"\ndata[\"fileName\"] = \"voice.m4a\"\n\nreturn item"
+      },
+      "id": "6d18948e-3336-47ee-baf3-c951b400ce3f",
+      "name": "Fix Voice Mime Type",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        560,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "YOUR_SPREADSHEET_NAME",
+          "cachedResultUrl": "YOUR_GOOGLE_SHEET_URL"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 87520199,
+          "mode": "list",
+          "cachedResultName": "CONVERSATIONS",
+          "cachedResultUrl": "YOUR_GOOGLE_SHEET_URL"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "DATE",
+              "displayName": "DATE",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "SENDER ID",
+              "displayName": "SENDER ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "MESSAGE TYPE",
+              "displayName": "MESSAGE TYPE",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "USER MESSAGE",
+              "displayName": "USER MESSAGE",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "BOT REPLY",
+              "displayName": "BOT REPLY",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "STATUS",
+              "displayName": "STATUS",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "1196b32f-0b9b-49d0-adc3-a5ca1e226ace",
+      "name": "Log Conversation",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2832,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "=YOUR_GOOGLE_SHEET_URL",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 671933479,
+          "mode": "list",
+          "cachedResultName": "KNOWLDGE",
+          "cachedResultUrl": "YOUR_GOOGLE_SHEET_URL"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        1328,
+        608
+      ],
+      "id": "30689f3e-3bb2-4a18-adef-27517a70bdab",
+      "name": "GET_KNOWLIDGE"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Instagram Verification": {
+      "main": [
+        [
+          {
+            "node": "Answer Verification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Instagram Message Received": {
+      "main": [
+        [
+          {
+            "node": "Normalize Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Message": {
+      "main": [
+        [
+          {
+            "node": "Is Real Message From a Person?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Real Message From a Person?": {
+      "main": [
+        [
+          {
+            "node": "Is Voice Message?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Voice Message?": {
+      "main": [
+        [
+          {
+            "node": "Download Voice Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Admissions Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Voice Message": {
+      "main": [
+        [
+          {
+            "node": "Fix Voice Mime Type",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Voice Fallback Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transcribe Voice Message": {
+      "main": [
+        [
+          {
+            "node": "Voice To Text",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Voice Fallback Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Voice To Text": {
+      "main": [
+        [
+          {
+            "node": "Admissions Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Admissions Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conversation Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Admissions Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "save_lead": {
+      "ai_tool": [
+        [
+          {
+            "node": "Admissions Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Admissions Agent": {
+      "main": [
+        [
+          {
+            "node": "Reply As Voice?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply As Voice?": {
+      "main": [
+        [
+          {
+            "node": "Generate Voice Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Instagram Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Voice Reply": {
+      "main": [
+        [
+          {
+            "node": "Build WAV File",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Instagram Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build WAV File": {
+      "main": [
+        [
+          {
+            "node": "Send Instagram Voice Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Instagram Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Instagram Voice Reply": {
+      "main": [
+        [
+          {
+            "node": "Log Conversation",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Instagram Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answer Verification": {
+      "main": [
+        []
+      ]
+    },
+    "Send Instagram Reply": {
+      "main": [
+        [
+          {
+            "node": "Log Conversation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fix Voice Mime Type": {
+      "main": [
+        [
+          {
+            "node": "Transcribe Voice Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET_KNOWLIDGE": {
+      "ai_tool": [
+        [
+          {
+            "node": "Admissions Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
